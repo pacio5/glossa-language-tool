@@ -1,0 +1,1 @@
+# glossa-language-tool
