@@ -1,0 +1,20 @@
+# Strict static analysis, based on very_good_analysis (maintained by the
+# flutter_bloc authors). Targeted customizations below.
+include: package:very_good_analysis/analysis_options.yaml
+
+analyzer:
+  errors:
+    # Public member documentation: useful but noisy for an app (not a public
+    # package). Kept as info, not an error.
+    public_member_api_docs: ignore
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+
+linter:
+  rules:
+    # App, not a public package: no mandatory docs on public members.
+    public_member_api_docs: false
+    # Conflicts with Bloc's DI pattern: dependencies are private fields injected
+    # from named parameters, and `this._x` is not allowed on named parameters.
+    prefer_initializing_formals: false
