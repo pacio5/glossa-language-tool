@@ -2,12 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:glossa/core/llm/llm_models.dart';
+import 'package:glossa/core/llm/llm_provider.dart';
 import 'package:glossa/features/settings/model/app_settings.dart';
 import 'package:http/http.dart' as http;
 
 /// Single client toward an OpenAI-compatible endpoint (local or cloud).
 /// Same code for Ollama/llama.cpp and for OpenAI/Claude.
-class LlmClient {
+///
+/// This is the remote [LlmProvider]: it is the default backend and stays
+/// available on every platform (the URL + API key path).
+class LlmClient extends LlmProvider {
   LlmClient({
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 30),
@@ -53,6 +57,7 @@ class LlmClient {
 
   /// Non-stream chat completion call. Returns the content of the first
   /// assistant message.
+  @override
   Future<String> chat(
     AppSettings settings,
     List<ChatMessage> messages, {
@@ -102,6 +107,7 @@ class LlmClient {
 
   /// Checks reachability + authentication with a tiny real request.
   /// Maps the most common errors to actionable messages.
+  @override
   Future<ConnectionResult> testConnection(AppSettings settings) async {
     try {
       final reply = await chat(
@@ -139,6 +145,7 @@ class LlmClient {
     }
   }
 
+  @override
   void dispose() => _http.close();
 
   static String _shorten(String s, [int max = 200]) {

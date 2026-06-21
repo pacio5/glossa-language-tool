@@ -77,6 +77,44 @@ void main() {
       expect(requests, 4, reason: 'only the edited paragraph hits the LLM');
     });
 
+    test(
+      'switching model re-runs the analysis (cache is per-backend)',
+      () async {
+        var requests = 0;
+        final service = AnalysisService(
+          client: LlmClient(
+            httpClient: MockClient((req) async {
+              requests++;
+              return http.Response(
+                r'{"choices":[{"message":{"content":"{\"items\":[]}"}}]}',
+                200,
+                headers: {'content-type': 'application/json'},
+              );
+            }),
+          ),
+        );
+        const a = AppSettings(endpointUrl: 'http://x/v1', model: 'model-a');
+        const b = AppSettings(endpointUrl: 'http://x/v1', model: 'model-b');
+
+        await service.analyze(
+          settings: a,
+          text: 'One line.',
+          mode: EditorMode.grammar,
+          templates: PromptTemplates.defaults,
+        );
+        expect(requests, 1);
+
+        // Same text, different model → must hit the LLM again, not the cache.
+        await service.analyze(
+          settings: b,
+          text: 'One line.',
+          mode: EditorMode.grammar,
+          templates: PromptTemplates.defaults,
+        );
+        expect(requests, 2, reason: 'a different model is a cache miss');
+      },
+    );
+
     test('extracts the JSON even if wrapped in prose and fences', () async {
       const reply =
           'Here is the result:\n```json\n'

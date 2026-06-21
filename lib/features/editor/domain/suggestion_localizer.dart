@@ -21,9 +21,13 @@ class SuggestionLocalizer {
       if (s.status != SuggestionStatus.open || s.original.isEmpty) continue;
 
       var index = text.indexOf(s.original, searchFrom);
-      // Item out of order relative to the text: retry from the start.
-      if (index < 0) index = text.indexOf(s.original);
-      if (index < 0) continue; // no longer present in the text → discarded
+      if (index < 0) {
+        // Not found ahead of the cursor: the item is out of order relative to
+        // the text, so retry from the start. If it's still missing it is no
+        // longer present (edited/deleted) and is discarded.
+        index = text.indexOf(s.original);
+        if (index < 0) continue;
+      }
 
       located.add(
         LocatedSuggestion(

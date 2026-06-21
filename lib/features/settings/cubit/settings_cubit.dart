@@ -1,8 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:glossa/core/llm/llm_client.dart';
 import 'package:glossa/core/llm/llm_models.dart';
+import 'package:glossa/core/llm/llm_provider.dart';
 import 'package:glossa/features/settings/data/settings_repository.dart';
 import 'package:glossa/features/settings/model/app_settings.dart';
 import 'package:glossa/features/settings/model/prompt_templates.dart';
@@ -13,13 +13,13 @@ part 'settings_state.dart';
 class SettingsCubit extends Cubit<SettingsState> {
   SettingsCubit({
     required SettingsRepository repository,
-    required LlmClient client,
+    required LlmProvider client,
   }) : _repository = repository,
        _client = client,
        super(const SettingsState());
 
   final SettingsRepository _repository;
-  final LlmClient _client;
+  final LlmProvider _client;
 
   /// Loads the persisted settings and prompt templates on startup.
   Future<void> load() async {
@@ -80,6 +80,26 @@ class SettingsCubit extends Cubit<SettingsState> {
     await _persist(updated);
   }
 
+  /// Switches the active backend live. Selecting remote also deselects the
+  /// in-app model so exactly one backend is ever "configured".
+  Future<void> setLlmMode(LlmMode mode) {
+    final s = state.settings;
+    return _persist(
+      mode == LlmMode.remote
+          ? s.copyWith(llmMode: mode, localModelId: '')
+          : s.copyWith(llmMode: mode),
+    );
+  }
+
+  /// Selects an in-app model and makes it the active backend (live).
+  Future<void> selectLocalModel(String id) => _persist(
+    state.settings.copyWith(llmMode: LlmMode.embedded, localModelId: id),
+  );
+
+  /// Deselects the in-app model (stops it being used); stays in in-app mode.
+  Future<void> clearLocalModel() =>
+      _persist(state.settings.copyWith(localModelId: ''));
+
   Future<void> _persist(AppSettings settings) async {
     emit(state.copyWith(settings: settings));
     await _repository.save(settings);
@@ -96,18 +116,32 @@ class SettingsCubit extends Cubit<SettingsState> {
   /// saves the configuration (so a working endpoint is not lost).
   Future<void> testConnection(AppSettings settings) async {
     emit(state.copyWith(testStatus: TestStatus.testing, clearTestResult: true));
-    final result = await _client.testConnection(settings);
-    if (result.ok) {
-      await _repository.save(settings);
+    try {
+      final result = await _client.testConnection(settings);
+      if (result.ok) {
+        await _repository.save(settings);
+        emit(
+          state.copyWith(
+            settings: settings,
+            testStatus: TestStatus.done,
+            testResult: result,
+          ),
+        );
+      } else {
+        emit(state.copyWith(testStatus: TestStatus.done, testResult: result));
+      }
+    } on Object catch (e) {
+      // Never leave the UI stuck on "testing": surface any failure as a result.
       emit(
         state.copyWith(
-          settings: settings,
           testStatus: TestStatus.done,
-          testResult: result,
+          testResult: ConnectionResult(
+            ok: false,
+            message: 'Error',
+            detail: '$e',
+          ),
         ),
       );
-    } else {
-      emit(state.copyWith(testStatus: TestStatus.done, testResult: result));
     }
   }
 }
