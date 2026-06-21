@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:glossa/core/llm/model_catalog.dart';
 import 'package:glossa/core/ui/app_theme.dart';
 import 'package:glossa/core/ui/breakpoints.dart';
 import 'package:glossa/features/editor/cubit/editor_cubit.dart';
@@ -188,6 +189,10 @@ class _EditorScreenState extends State<EditorScreen> {
     final cubit = context.read<EditorCubit>();
     final settings = _requireSettings();
     if (settings == null) return;
+    if (cubit.state.text.trim().isEmpty) {
+      _showSnack('Type some text to analyze.');
+      return;
+    }
     final templates = context.read<SettingsCubit>().state.templates;
     if (cubit.state.mode == EditorMode.summary) {
       unawaited(cubit.summarize(settings, templates));
@@ -240,6 +245,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final settingsCubit = context.watch<SettingsCubit>();
     final settings = settingsCubit.state.settings;
     final isDark = theme.brightness == Brightness.dark;
+    final activeModel = _activeModelLabel(settings);
     return BlocConsumer<EditorCubit, EditorState>(
       listener: (context, state) => _onStateChanged(state),
       builder: (context, state) {
@@ -261,8 +267,8 @@ class _EditorScreenState extends State<EditorScreen> {
               ],
             ),
             actions: [
-              if (!narrow && settings.model.trim().isNotEmpty) ...[
-                _ModelBadge(model: settings.model.trim()),
+              if (!narrow && activeModel.isNotEmpty) ...[
+                _ModelBadge(model: activeModel),
                 const SizedBox(width: 12),
               ],
               IconButton(
@@ -285,6 +291,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 _AnalyzeAction(
                   analyzing: state.analyzing,
                   compact: narrow,
+                  enabled: settings.isConfigured,
                   label: state.mode == EditorMode.summary
                       ? 'Summarize'
                       : 'Analyze',
@@ -410,6 +417,15 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 }
 
+/// Name of the model actually in use: the user-typed name for a remote
+/// endpoint, or the selected catalog model's name when running in-app.
+String _activeModelLabel(AppSettings settings) {
+  if (settings.llmMode == LlmMode.embedded) {
+    return catalogModelById(settings.localModelId)?.name ?? '';
+  }
+  return settings.model.trim();
+}
+
 class _ModelBadge extends StatelessWidget {
   const _ModelBadge({required this.model});
 
@@ -456,12 +472,17 @@ class _AnalyzeAction extends StatelessWidget {
     required this.analyzing,
     required this.compact,
     required this.label,
+    required this.enabled,
     required this.onPressed,
   });
 
   final bool analyzing;
   final bool compact;
   final String label;
+
+  /// False when no backend is configured/selected: the button is disabled
+  /// (greyed out) rather than warning on tap.
+  final bool enabled;
   final VoidCallback onPressed;
 
   @override
@@ -475,16 +496,17 @@ class _AnalyzeAction extends StatelessWidget {
       ),
     );
     final icon = analyzing ? spinner : const Icon(Icons.auto_awesome, size: 18);
+    final onPressed = (analyzing || !enabled) ? null : this.onPressed;
 
     if (compact) {
       return IconButton.filled(
-        tooltip: label,
-        onPressed: analyzing ? null : onPressed,
+        tooltip: enabled ? label : 'Select a model in Settings first',
+        onPressed: onPressed,
         icon: icon,
       );
     }
     return FilledButton.icon(
-      onPressed: analyzing ? null : onPressed,
+      onPressed: onPressed,
       icon: icon,
       label: Text(analyzing ? 'Please wait…' : label),
     );

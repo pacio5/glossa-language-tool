@@ -100,6 +100,67 @@ void main() {
       expect(cubit.state.settings.model, 'llama-3.1-70b');
     });
 
+    test('save() persists llmMode and localModelId', () async {
+      final cubit = _buildCubit(
+        MockClient((_) async => http.Response('', 200)),
+      );
+
+      const draft = AppSettings(
+        llmMode: LlmMode.embedded,
+        localModelId: 'qwen2.5-0.5b',
+      );
+      await cubit.save(draft);
+
+      final reloaded = await SettingsRepository().load();
+      expect(reloaded.llmMode, LlmMode.embedded);
+      expect(reloaded.localModelId, 'qwen2.5-0.5b');
+    });
+
+    test('selectLocalModel activates in-app mode and persists live', () async {
+      final cubit = _buildCubit(
+        MockClient((_) async => http.Response('', 200)),
+      );
+
+      await cubit.selectLocalModel('gemma-4-e2b-it');
+
+      expect(cubit.state.settings.llmMode, LlmMode.embedded);
+      expect(cubit.state.settings.localModelId, 'gemma-4-e2b-it');
+      final reloaded = await SettingsRepository().load();
+      expect(reloaded.localModelId, 'gemma-4-e2b-it');
+    });
+
+    test('setLlmMode(remote) deselects the in-app model (exclusive)', () async {
+      final cubit = _buildCubit(
+        MockClient((_) async => http.Response('', 200)),
+      );
+      await cubit.selectLocalModel('gemma-4-e2b-it');
+
+      await cubit.setLlmMode(LlmMode.remote);
+
+      expect(cubit.state.settings.llmMode, LlmMode.remote);
+      expect(cubit.state.settings.localModelId, '');
+    });
+
+    test('clearLocalModel stops the model but stays in in-app mode', () async {
+      final cubit = _buildCubit(
+        MockClient((_) async => http.Response('', 200)),
+      );
+      await cubit.selectLocalModel('gemma-4-e2b-it');
+
+      await cubit.clearLocalModel();
+
+      expect(cubit.state.settings.llmMode, LlmMode.embedded);
+      expect(cubit.state.settings.localModelId, '');
+      expect(cubit.state.settings.isConfigured, isFalse);
+    });
+
+    test('load() defaults llmMode to remote when absent', () async {
+      SharedPreferences.setMockInitialValues({});
+      final reloaded = await SettingsRepository().load();
+      expect(reloaded.llmMode, LlmMode.remote);
+      expect(reloaded.localModelId, '');
+    });
+
     test('save() persists and updates the state', () async {
       final cubit = _buildCubit(
         MockClient((_) async => http.Response('', 200)),
