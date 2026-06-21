@@ -12,7 +12,7 @@ inline accept/reject on each suggestion. No login, no accounts, no backend.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 ![Flutter](https://img.shields.io/badge/Flutter-3.44-blue.svg)
 ![Status](https://img.shields.io/badge/status-alpha-orange.svg)
-![Platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20macOS%20%7C%20Windows%20%7C%20Web-lightgrey.svg)
+![Platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Web-lightgrey.svg)
 
 </div>
 
@@ -97,6 +97,7 @@ The design follows a few deliberate choices:
 | Android | ✅ | |
 | macOS | ✅ | |
 | Windows | ✅ | desktop |
+| Linux | ✅ | desktop (secure storage via libsecret) |
 | Web | ✅ | local endpoint only (cloud blocked by browser CORS) |
 
 ## Getting started

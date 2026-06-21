@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Linux desktop support (secure storage via libsecret).
 - Contributing guide and changelog for open-source readiness.
 
 ### Changed
