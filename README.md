@@ -4,7 +4,8 @@
 
 # Glossa
 
-A local-first, cross-platform writing assistant powered by any OpenAI-compatible LLM.
+A local-first, cross-platform writing assistant. Run a model on-device, or
+connect any OpenAI-compatible endpoint (local or cloud).
 
 Grammar, synonyms, advice, summaries, free-form rewrites and translation, with
 inline accept/reject on each suggestion. No login, no accounts, no backend.
@@ -27,15 +28,23 @@ inline accept/reject on each suggestion. No login, no accounts, no backend.
 
 Glossa is a writing editor that sends your text to a Large Language Model and
 turns its feedback into discrete, reviewable suggestions you can accept or
-reject one by one. It points the same code at either a local model
-(llama.cpp / Ollama) or a cloud provider (OpenAI / Claude) through the common
-OpenAI-compatible `/v1/chat/completions` API.
+reject one by one. It can run a model directly inside the app (on-device, via
+llama.cpp) with no endpoint and no API key, or point the same code at any
+OpenAI-compatible endpoint — a local server (llama.cpp / Ollama) or a cloud
+provider (OpenAI / Claude) — through the `/v1/chat/completions` API.
 
 It is a pure client: there is no server to run, and no state is stored anywhere
 but on your device.
 
 ## Features
 
+- Two interchangeable backends:
+  - In-app model (on-device, via llama.cpp): no endpoint, no API key. Download
+    one from a small catalog or add any Hugging Face GGUF repo and pick a
+    quantization; downloads are managed by the app and resume if interrupted.
+  - Remote endpoint: any OpenAI-compatible server, local or cloud.
+  - The choice is live and mutually exclusive; the editor shows the active
+    model.
 - Five writing modes plus a translator:
   - Grammar & syntax: discrete error items, accept or reject each one.
   - Synonyms & repetitions: variety suggestions.
@@ -77,16 +86,16 @@ The design follows a few deliberate choices:
 
 ```
 ┌──────────────────────────────────────────────┐
-│              Glossa (Flutter client)         │
-│  editor + overlay · panels · score · settings│
-└───────────────────────┬──────────────────────┘
-                        │ HTTP POST /v1/chat/completions
-            ┌───────────┴───────────┐
-            ▼                       ▼
-   ┌─────────────────┐     ┌─────────────────┐
-   │ Local endpoint  │     │ Cloud endpoint  │
-   │ llama.cpp/Ollama│     │ OpenAI / Claude │
-   └─────────────────┘     └─────────────────┘
+│              Glossa (Flutter client)          │
+│  editor + overlay · panels · score · settings │
+└─────────────┬───────────────────────┬─────────┘
+  in-process  │                       │ HTTP POST /v1/chat/completions
+  (FFI)       │             ┌─────────┴─────────┐
+              ▼             ▼                   ▼
+   ┌────────────────────┐  ┌─────────────────┐  ┌─────────────────┐
+   │ In-app model       │  │ Local endpoint  │  │ Cloud endpoint  │
+   │ llama.cpp on-device│  │ llama.cpp/Ollama│  │ OpenAI / Claude │
+   └────────────────────┘  └─────────────────┘  └─────────────────┘
 ```
 
 ## Supported platforms
@@ -105,10 +114,13 @@ The design follows a few deliberate choices:
 ### Prerequisites
 
 - [Flutter](https://docs.flutter.dev/get-started/install) 3.44+ (Dart 3.12+)
-- An OpenAI-compatible endpoint, either:
-  - Local: [llama.cpp server](https://github.com/ggml-org/llama.cpp) or
-    [Ollama](https://ollama.com), or
-  - Cloud: OpenAI, or any provider exposing `/v1/chat/completions`.
+  with native assets enabled (`flutter config --enable-native-assets`, needed by
+  the in-app model backend).
+- A model to use, either:
+  - In-app: nothing to set up — download one from Settings, no endpoint or key.
+  - Remote endpoint: a [llama.cpp server](https://github.com/ggml-org/llama.cpp)
+    or [Ollama](https://ollama.com) locally, or a cloud provider exposing
+    `/v1/chat/completions` (e.g. OpenAI).
 
 ### Run
 
@@ -120,16 +132,29 @@ flutter pub get
 flutter run -d macos     # or: chrome, <ios-simulator>, <android-emulator>
 ```
 
-Then open Settings in the app and set the endpoint URL (e.g.
-`http://127.0.0.1:8080`), an optional API key, and the model name. "Test
-connection" verifies it and saves it on success.
+Then open Settings and choose a backend:
+
+- In-app: pick a model and download it (or add a Hugging Face GGUF repo), then
+  select it. No endpoint or key needed.
+- Remote: set the endpoint URL (e.g. `http://127.0.0.1:8080`), an optional API
+  key, and the model name. "Test connection" verifies and saves it.
 
 ## Connecting to an LLM
+
+### In-app model
+
+Switch the backend to **In-app** in Settings and download a model from the
+catalog, or paste a Hugging Face GGUF repo (e.g. `unsloth/Qwen3.5-2B-GGUF`) and
+pick a quantization. The model runs on-device via llama.cpp (GPU-accelerated
+where available); nothing leaves your machine. Larger models need more RAM and a
+longer first download.
+
+### Remote endpoint
 
 The endpoint URL is normalized for you: `/v1` and `/chat/completions` are
 optional and added automatically.
 
-### Local model
+#### Local model
 
 Run llama.cpp or Ollama and point Glossa at it. Network reachability differs by
 platform; the project is already configured, so you only need the right URL:
@@ -143,7 +168,7 @@ platform; the project is already configured, so you only need the right URL:
 For the web build against a local endpoint, open CORS on the server
 (`OLLAMA_ORIGINS` for Ollama, the corresponding flag for llama.cpp).
 
-### Cloud provider
+#### Cloud provider
 
 Use the provider's base URL and your API key. Cloud-from-web is blocked by the
 provider's CORS policy, so use the desktop or mobile build for cloud endpoints.
@@ -171,7 +196,11 @@ Credential Locker on Windows); the rest of the settings live in
 `shared_preferences`. On the web there is no OS keystore, so prefer a short-lived
 or scoped key there.
 
-- Endpoint URL, API key (optional), model name
+- Backend: an in-app on-device model, or a remote OpenAI-compatible endpoint
+  (mutually exclusive, switched live)
+- In-app models: download from a catalog or add a Hugging Face GGUF repo;
+  managed and persisted on device
+- Endpoint URL, API key (optional), model name (remote backend)
 - Correction language: automatic (follow the text) or a specific language
 - Languages: a free list you can add to; feeds corrections and the translator
 - Theme: light or dark
@@ -193,15 +222,19 @@ The project follows a small set of conventions:
 ```bash
 flutter analyze        # zero issues expected
 dart format lib test   # formatting
-flutter test           # unit + widget tests (3 live integration tests skip)
+flutter test           # unit + widget tests (live integration tests skip)
 ```
 
-The live integration tests hit a real endpoint when configured:
+The live integration tests are gated by env vars. A remote one hits a real
+endpoint; the embedded one downloads a small model and runs it on-device:
 
 ```bash
 LLM_LIVE_ENDPOINT=http://127.0.0.1:8080 \
 LLM_LIVE_MODEL=<your-model> \
 flutter test test/integration/
+
+RUN_EMBEDDED_LIVE=1 flutter test \
+  test/integration/embedded_live_test.dart --timeout=none
 ```
 
 ### Project structure
@@ -211,7 +244,7 @@ lib/
 ├─ main.dart                 # composition root (DI wiring)
 ├─ app.dart                  # MaterialApp + providers + theming
 ├─ core/
-│  ├─ llm/                   # LlmClient + chat models (OpenAI-compatible)
+│  ├─ llm/                   # providers (remote + in-app), model manager/catalog
 │  └─ ui/                    # theme + breakpoints
 └─ features/
    ├─ editor/                # the editor: cubit, analysis, localizer, views
