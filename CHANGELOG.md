@@ -8,13 +8,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- In-app (on-device) LLM backend via llama.cpp (llamadart): run a model
+  locally with no endpoint and no API key. Settings now offers a live
+  Remote / In-app switch.
+- Model management for the in-app backend: download from a small curated
+  catalog, or add any Hugging Face GGUF repo and pick a quantization (the
+  available variants and their sizes are listed from the repo). Custom models
+  are persisted. Downloads are managed by the app, keep running when you leave
+  the page, and resume after an interruption (HTTP Range).
 - Linux desktop support (secure storage via libsecret).
 - Contributing guide and changelog for open-source readiness.
 
 ### Changed
+- The active LLM backend is mutually exclusive and applied immediately:
+  selecting an in-app model deselects the remote endpoint and vice-versa. The
+  editor shows the active model, and Analyze is disabled until a backend is
+  configured.
+- The per-paragraph analysis cache is keyed by the active backend, so switching
+  model re-runs the analysis instead of returning cached results.
 - The API key is now stored in the platform secure storage (Keychain /
   Keystore / Credential Locker) instead of plain-text `shared_preferences`.
   Keys saved by earlier builds are migrated automatically on the next save.
+
+### Fixed
+- Native engine is shut down cleanly on app exit, preventing a ggml/Metal
+  crash (Abort trap: 6) when closing the app with an in-app model loaded.
+- macOS: the API key is read/written defensively and the app no longer fails
+  with `errSecMissingEntitlement` (-34018) on local unsigned builds.
 
 ## [0.1.0] - 2026-06-20
 
